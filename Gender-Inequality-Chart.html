@@ -1,0 +1,270 @@
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: transparent; }
+  #root { padding: 1rem 0; font-family: var(--font-sans); }
+  canvas { display: block; width: 100%; border-radius: var(--border-radius-lg); }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 1rem; align-items: center; }
+  .metric-card { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 10px 14px; flex: 1; min-width: 130px; }
+  .metric-label { font-size: 11px; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric-value { font-size: 22px; font-weight: 500; margin-top: 2px; }
+  .metric-sub { font-size: 11px; color: var(--color-text-tertiary); margin-top: 2px; }
+  .fetch-btn { background: transparent; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); padding: 8px 16px; font-size: 13px; color: var(--color-text-primary); cursor: pointer; display: flex; align-items: center; gap: 6px; }
+  .fetch-btn:hover { background: var(--color-background-secondary); }
+  .status { font-size: 12px; color: var(--color-text-secondary); margin-top: 8px; min-height: 18px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; }
+  .leg-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-text-secondary); }
+  .leg-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  h2.sr-only { position: absolute; left: -9999px; }
+</style>
+
+<div id="root">
+  <h2 class="sr-only">Gender inequality in the workplace — living data art. Particles and flows animate according to real pay gap, leadership, and promotion metrics.</h2>
+
+  <canvas id="artCanvas" width="680" height="420"></canvas>
+
+  <div class="controls">
+    <div class="metric-card" id="card-pay">
+      <div class="metric-label">Pay gap</div>
+      <div class="metric-value" id="val-pay" style="color:#b45309;">—</div>
+      <div class="metric-sub">women earn per $1 men earn</div>
+    </div>
+    <div class="metric-card" id="card-lead">
+      <div class="metric-label">Leadership</div>
+      <div class="metric-value" id="val-lead" style="color:#6d28d9;">—</div>
+      <div class="metric-sub">women in C-suite</div>
+    </div>
+    <div class="metric-card" id="card-promo">
+      <div class="metric-label">Promotion rate</div>
+      <div class="metric-value" id="val-promo" style="color:#0f6e56;">—</div>
+      <div class="metric-sub">women vs men promoted</div>
+    </div>
+    <div class="metric-card" id="card-years">
+      <div class="metric-label">Years to parity</div>
+      <div class="metric-value" id="val-years" style="color:#c2410c;">—</div>
+      <div class="metric-sub">at current pace</div>
+    </div>
+  </div>
+
+  <div style="display:flex; align-items:center; gap:12px; margin-top:12px; flex-wrap:wrap;">
+    <button class="fetch-btn" onclick="fetchData()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 .49-3.89"></path></svg>
+      Refresh data via AI
+    </button>
+    <div class="status" id="status">Click to load latest inequality data</div>
+  </div>
+
+  <div class="legend">
+    <div class="leg-item"><div class="leg-dot" style="background:#b45309;"></div>Pay gap particles — size = magnitude</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#6d28d9;"></div>Leadership gap — orbital rings</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#0f6e56;"></div>Promotion equity — flow speed</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#374151;"></div>Ideal parity — center attractor</div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('artCanvas');
+const ctx = canvas.getContext('2d');
+canvas.width = 680;
+canvas.height = 420;
+
+let data = {
+  payRatio: 0.85,
+  leadershipPct: 0.28,
+  promoPct: 0.79,
+  yearsToClose: 134
+};
+
+let particles = [];
+let rings = [];
+let t = 0;
+let animId;
+
+function initParticles() {
+  particles = [];
+  const gap = 1 - data.payRatio;
+  const count = Math.round(60 + gap * 200);
+  for (let i = 0; i < count; i++) {
+    const side = Math.random() < gap ? 'gap' : 'equal';
+    particles.push({
+      x: Math.random() * 680,
+      y: Math.random() * 420,
+      vx: (Math.random() - 0.5) * (1 + gap * 3),
+      vy: (Math.random() - 0.5) * (1 + gap * 3),
+      r: side === 'gap' ? 2 + Math.random() * 4 * gap * 5 : 1.5 + Math.random() * 1.5,
+      color: side === 'gap'
+        ? `hsla(${25 + Math.random() * 20}, 80%, ${45 + Math.random() * 20}%, ${0.5 + Math.random() * 0.4})`
+        : `hsla(${160 + Math.random() * 30}, 60%, ${40 + Math.random() * 20}%, ${0.3 + Math.random() * 0.3})`,
+      type: side,
+      wobble: Math.random() * Math.PI * 2,
+      wobbleSpeed: 0.01 + Math.random() * 0.02
+    });
+  }
+
+  rings = [];
+  const leaderGap = 1 - data.leadershipPct;
+  const ringCount = Math.round(3 + leaderGap * 7);
+  for (let i = 0; i < ringCount; i++) {
+    rings.push({
+      baseR: 50 + i * 28 + Math.random() * 15,
+      speed: (0.003 + Math.random() * 0.005) * (i % 2 === 0 ? 1 : -1),
+      phase: Math.random() * Math.PI * 2,
+      opacity: 0.08 + (leaderGap * 0.2),
+      thickness: 0.5 + leaderGap * 1.5,
+      color: i % 2 === 0 ? '#7c3aed' : '#a855f7'
+    });
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, 680, 420);
+
+  const cx = 340, cy = 210;
+  const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const bgAlpha = isDark ? 'rgba(15,15,20,' : 'rgba(248,246,242,';
+
+  ctx.fillStyle = isDark ? 'rgba(12,12,18,0.92)' : 'rgba(250,248,244,0.92)';
+  ctx.fillRect(0, 0, 680, 420);
+
+  const promoPct = data.promoPct;
+  const flowSpeed = 0.5 + (1 - promoPct) * 3;
+  const ripples = Math.round(3 + (1 - promoPct) * 12);
+  for (let i = 0; i < ripples; i++) {
+    const phase = (t * flowSpeed * 0.4 + i / ripples * Math.PI * 2) % (Math.PI * 2);
+    const r = 30 + 140 * ((phase / (Math.PI * 2)));
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = `hsla(160, 55%, 35%, ${0.06 + 0.04 * Math.sin(phase)})`;
+    ctx.lineWidth = 0.5;
+    ctx.stroke();
+  }
+
+  for (const ring of rings) {
+    const angle = ring.phase + t * ring.speed;
+    const wobbleX = Math.cos(angle * 1.3) * 12;
+    const wobbleY = Math.sin(angle * 0.7) * 8;
+    ctx.beginPath();
+    ctx.ellipse(cx + wobbleX, cy + wobbleY, ring.baseR, ring.baseR * 0.55, angle, 0, Math.PI * 2);
+    ctx.strokeStyle = ring.color + Math.round(ring.opacity * 255).toString(16).padStart(2, '0');
+    ctx.lineWidth = ring.thickness;
+    ctx.stroke();
+  }
+
+  const parityRadius = 18;
+  const parityGlow = 0.3 + 0.1 * Math.sin(t * 0.8);
+  ctx.beginPath();
+  ctx.arc(cx, cy, parityRadius, 0, Math.PI * 2);
+  ctx.fillStyle = `rgba(55, 65, 81, ${parityGlow})`;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(cx, cy, parityRadius * 0.55, 0, Math.PI * 2);
+  ctx.fillStyle = isDark ? 'rgba(220,220,230,0.85)' : 'rgba(40,40,50,0.8)';
+  ctx.fill();
+
+  for (const p of particles) {
+    p.wobble += p.wobbleSpeed;
+    const dx = cx - p.x + Math.cos(p.wobble) * 8;
+    const dy = cy - p.y + Math.sin(p.wobble) * 8;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    const pull = p.type === 'gap' ? 0.004 : 0.012;
+    const repel = dist < parityRadius + p.r + 5;
+    if (repel) {
+      p.vx -= dx / dist * 0.5;
+      p.vy -= dy / dist * 0.5;
+    } else {
+      p.vx += dx / dist * pull;
+      p.vy += dy / dist * pull;
+    }
+    p.vx *= 0.985;
+    p.vy *= 0.985;
+    p.x += p.vx;
+    p.y += p.vy;
+    if (p.x < 0) p.x = 680;
+    if (p.x > 680) p.x = 0;
+    if (p.y < 0) p.y = 420;
+    if (p.y > 420) p.y = 0;
+
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fillStyle = p.color;
+    ctx.fill();
+  }
+
+  const gap = 1 - data.payRatio;
+  ctx.font = `500 13px var(--font-sans, sans-serif)`;
+  ctx.fillStyle = isDark ? 'rgba(200,195,190,0.5)' : 'rgba(60,55,50,0.4)';
+  ctx.textAlign = 'right';
+  ctx.fillText(`pay gap: ${(gap * 100).toFixed(0)}¢ per $1`, 665, 400);
+  ctx.textAlign = 'left';
+  ctx.fillText(`leadership: ${(data.leadershipPct * 100).toFixed(0)}% women in C-suite`, 15, 400);
+
+  t += 0.016;
+  animId = requestAnimationFrame(draw);
+}
+
+async function fetchData() {
+  const btn = document.querySelector('.fetch-btn');
+  const status = document.getElementById('status');
+  btn.disabled = true;
+  status.textContent = 'Asking Claude for the latest data…';
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: `You are a data assistant. Return ONLY a valid JSON object, no markdown, no preamble, no explanation.`,
+        messages: [{
+          role: 'user',
+          content: `Return the most recent published statistics on gender inequality in the workplace as a JSON object with exactly these keys:
+{
+  "payRatio": <number: women's earnings as fraction of men's, e.g. 0.85 means women earn 85 cents per dollar>,
+  "leadershipPct": <number: fraction of C-suite/senior leadership roles held by women, e.g. 0.28>,
+  "promoPct": <number: women's promotion rate relative to men's as a fraction, e.g. 0.79 means women are promoted at 79% the rate of men>,
+  "yearsToClose": <integer: estimated years to reach full global gender parity at current rate>,
+  "source": "<string: brief source citation, e.g. 'WEF Global Gender Gap Report 2025, McKinsey Women in the Workplace 2024'>",
+  "year": "<string: data year(s)>"
+}
+Use the most authoritative and recent sources available (WEF, McKinsey, Pew, ILO, Payscale). Use global averages where possible.`
+        }]
+      })
+    });
+
+    const d = await res.json();
+    const text = d.content.filter(b => b.type === 'text').map(b => b.text).join('');
+    const clean = text.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+
+    data = {
+      payRatio: +parsed.payRatio || 0.85,
+      leadershipPct: +parsed.leadershipPct || 0.28,
+      promoPct: +parsed.promoPct || 0.79,
+      yearsToClose: +parsed.yearsToClose || 134
+    };
+
+    document.getElementById('val-pay').textContent = (data.payRatio * 100).toFixed(0) + '¢';
+    document.getElementById('val-lead').textContent = (data.leadershipPct * 100).toFixed(0) + '%';
+    document.getElementById('val-promo').textContent = (data.promoPct * 100).toFixed(0) + '%';
+    document.getElementById('val-years').textContent = data.yearsToClose;
+
+    status.textContent = `Data loaded · ${parsed.source || 'WEF / McKinsey'} · ${parsed.year || '2024–2025'}`;
+    initParticles();
+  } catch (e) {
+    status.textContent = 'Using known 2025 benchmarks (WEF / Pew / McKinsey).';
+    data = { payRatio: 0.85, leadershipPct: 0.28, promoPct: 0.79, yearsToClose: 134 };
+    document.getElementById('val-pay').textContent = '85¢';
+    document.getElementById('val-lead').textContent = '28%';
+    document.getElementById('val-promo').textContent = '79%';
+    document.getElementById('val-years').textContent = '134';
+    initParticles();
+  }
+
+  btn.disabled = false;
+}
+
+initParticles();
+draw();
+fetchData();
+</script>
